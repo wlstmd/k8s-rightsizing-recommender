@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1120" font-family="'Segoe UI', 'Malgun Gothic', sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrowDashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1500" height="1120" fill="#ffffff"/>
+
+  <!-- banner: deployment context -->
+  <rect x="60" y="24" width="1380" height="72" rx="14" fill="#ecfeff" stroke="#0891b2" stroke-width="2"/>
+  <text x="750" y="54" text-anchor="middle" font-size="20" font-weight="700" fill="#0e7490">EKS 클러스터 — CronJob (이미지: ghcr.io/wlstmd/k8s-rightsizing-recommender:latest)</text>
+  <text x="750" y="79" text-anchor="middle" font-size="15" fill="#0e7490">kubeconfig 없이 in-cluster ServiceAccount 토큰으로 인증 (--context 생략 시)</text>
+
+  <!-- k8s API -->
+  <rect x="560" y="130" width="380" height="90" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+  <text x="750" y="163" text-anchor="middle" font-size="19" font-weight="700" fill="#1d4ed8">k8s API (apps/v1)</text>
+  <text x="750" y="188" text-anchor="middle" font-size="14" fill="#1d4ed8">Deployment 목록 + 현재 requests/limits 읽기</text>
+
+  <!-- metrics-server -->
+  <rect x="60" y="270" width="330" height="90" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="225" y="303" text-anchor="middle" font-size="19" font-weight="700" fill="#15803d">metrics-server</text>
+  <text x="225" y="328" text-anchor="middle" font-size="14" fill="#15803d">(metrics.k8s.io)</text>
+
+  <!-- discoverTargets -->
+  <rect x="560" y="270" width="380" height="110" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+  <text x="750" y="303" text-anchor="middle" font-size="19" font-weight="700" fill="#b45309">discoverTargets</text>
+  <text x="750" y="328" text-anchor="middle" font-size="14" fill="#b45309">Deployment → Selector → Container 매핑</text>
+  <text x="750" y="350" text-anchor="middle" font-size="14" fill="#b45309">(git-path annotation도 함께 읽음)</text>
+
+  <!-- collect() -->
+  <rect x="60" y="430" width="330" height="100" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="225" y="466" text-anchor="middle" font-size="19" font-weight="700" fill="#15803d">collect()</text>
+  <text x="225" y="491" text-anchor="middle" font-size="14" fill="#15803d">N초 간격 M초 동안 샘플 누적</text>
+
+  <!-- p50/p95 -->
+  <rect x="460" y="430" width="280" height="100" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="600" y="466" text-anchor="middle" font-size="19" font-weight="700" fill="#6d28d9">p50/p95 계산</text>
+  <text x="600" y="491" text-anchor="middle" font-size="14" fill="#6d28d9">(percentile)</text>
+
+  <!-- Pod Status -->
+  <rect x="60" y="590" width="330" height="100" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+  <text x="225" y="626" text-anchor="middle" font-size="19" font-weight="700" fill="#1d4ed8">Pod Status</text>
+  <text x="225" y="651" text-anchor="middle" font-size="14" fill="#1d4ed8">RestartCount, OOMKilled 여부</text>
+
+  <!-- buildRecommendations -->
+  <rect x="460" y="590" width="480" height="100" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="700" y="626" text-anchor="middle" font-size="19" font-weight="700" fill="#b91c1c">buildRecommendations()</text>
+  <text x="700" y="651" text-anchor="middle" font-size="14" fill="#b91c1c">과할당 / 부족 / 적정 판정</text>
+
+  <!-- 4 outcome boxes -->
+  <rect x="60" y="850" width="320" height="130" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+  <text x="220" y="890" text-anchor="middle" font-size="17" font-weight="700" fill="#1d4ed8">콘솔 리포트 + diff</text>
+  <text x="220" y="915" text-anchor="middle" font-size="13" fill="#1d4ed8">tabwriter 표 + unified diff</text>
+  <text x="220" y="936" text-anchor="middle" font-size="13" fill="#1d4ed8">(kubectl logs로 확인)</text>
+
+  <rect x="410" y="850" width="320" height="130" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+  <text x="570" y="890" text-anchor="middle" font-size="17" font-weight="700" fill="#b45309">JSON Patch 파일</text>
+  <text x="570" y="915" text-anchor="middle" font-size="13" fill="#b45309">/tmp/patched/*.json</text>
+  <text x="570" y="936" text-anchor="middle" font-size="13" fill="#b45309">kubectl patch 명령 안내</text>
+
+  <rect x="760" y="850" width="320" height="130" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="920" y="885" text-anchor="middle" font-size="17" font-weight="700" fill="#b91c1c">라이브 patch</text>
+  <text x="920" y="908" text-anchor="middle" font-size="13" fill="#b91c1c">--apply</text>
+  <text x="920" y="930" text-anchor="middle" font-size="13" fill="#b91c1c">k8s API로 Deployment</text>
+  <text x="920" y="950" text-anchor="middle" font-size="13" fill="#b91c1c">즉시 수정 (재시작 유발)</text>
+
+  <rect x="1110" y="850" width="330" height="130" rx="14" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="1275" y="885" text-anchor="middle" font-size="17" font-weight="700" fill="#3730a3">GitOps PR</text>
+  <text x="1275" y="908" text-anchor="middle" font-size="13" fill="#3730a3">--open-pr</text>
+  <text x="1275" y="930" text-anchor="middle" font-size="13" fill="#3730a3">GitHub API로 브랜치/커밋/PR</text>
+  <text x="1275" y="950" text-anchor="middle" font-size="13" fill="#3730a3">(git-path 소스 YAML 대상)</text>
+
+  <!-- callout: VPA differentiator -->
+  <rect x="1110" y="990" width="330" height="60" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <text x="1275" y="1015" text-anchor="middle" font-size="12.5" fill="#3730a3">VPA는 라이브 클러스터 상태만</text>
+  <text x="1275" y="1033" text-anchor="middle" font-size="12.5" fill="#3730a3">바꿀 수 있음 — git은 못 건드림</text>
+
+  <!-- arrows -->
+  <path d="M750,220 L750,270" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <path d="M560,325 L390,315" stroke="#64748b" stroke-width="2" fill="none" stroke-dasharray="6,5" marker-end="url(#arrowDashed)"/>
+  <text x="472" y="305" text-anchor="middle" font-size="13" fill="#64748b">polling</text>
+
+  <path d="M225,360 L225,430" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <text x="130" y="410" text-anchor="middle" font-size="12.5" fill="#334155">PodMetrics</text>
+
+  <path d="M750,380 L750,405 L225,405 L225,430" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+  <path d="M390,480 L460,480" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+  <path d="M600,530 L600,560 L700,560 L700,590" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <path d="M390,640 L460,640" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+  <path d="M600,690 L220,690 L220,850" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <path d="M660,690 L570,690 L570,850" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <path d="M740,690 L920,690 L920,850" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <path d="M900,640 L1275,640 L1275,850" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+</svg>

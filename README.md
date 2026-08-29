@@ -8,6 +8,7 @@ Kubernetes 워크로드의 CPU/메모리 `requests`·`limits`가 실제 사용 �
 
 - CloudWatch 대신 클러스터 안의 **metrics-server**를 직접 붙잡고 실사용량 샘플링
 - p50/p95를 계산해 request/limit과 비교 → **바로 적용 가능한 패치**까지 생성
+- 라이브 patch 대신 **GitOps 저장소에 PR을 자동으로 열 수 있음** (VPA는 못 하는 부분 - 아래 "GitOps로 쓰기" 참고)
 - 이미지: `ghcr.io/wlstmd/k8s-rightsizing-recommender:latest` (공개)
 
 ---
@@ -21,7 +22,7 @@ Kubernetes 워크로드의 CPU/메모리 `requests`·`limits`가 실제 사용 �
 
 ## 아키텍처
 
-![프로젝트 아키텍처](assets/architecture-1.png)
+![프로젝트 아키텍처](assets/architecture-1.svg)
 
 ---
 
@@ -56,7 +57,7 @@ kubectl -n kube-system rollout status deployment/metrics-server
 
 ## 2. CronJob 배포
 
-저장소를 clone할 필요 없이, 매니페스트를 바로 적용하면 됩니다 (이미 `ghcr.io/wlstmd/k8s-rightsizing-recommender:latest`를 가리키고 있음).
+아래의 명령어로 매니페스트를 바로 적용하면 됩니다 (이미 `ghcr.io/wlstmd/k8s-rightsizing-recommender:latest`를 가리키고 있음).
 
 ```bash
 kubectl --context <EKS 컨텍스트> apply -f https://raw.githubusercontent.com/wlstmd/k8s-rightsizing-recommender/main/k8s/cronjob.yaml
@@ -83,4 +84,60 @@ kubectl --context <EKS 컨텍스트> apply -f https://raw.githubusercontent.com/
 ```bash
 kubectl --context <EKS 컨텍스트> create job --from=cronjob/rightsizing-recommender manual-test
 kubectl --context <EKS 컨텍스트> logs job/manual-test
+```
+
+---
+
+## 4. GitOps로 쓰기 (PR 자동 생성)
+
+VPA(Vertical Pod Autoscaler)는 살아있는 클러스터 상태만 바꿀 수 있고, git에 있는 Deployment YAML은 절대 못 건드립니다. 이 도구는 `--open-pr`을 켜면 라이브 patch 대신 **그 YAML을 고친 PR을 직접 엽니다** - GitOps(ArgoCD/Flux)로 배포하는 팀한테는 이쪽이 훨씬 안전하고 익숙한 흐름입니다.
+
+전제 조건:
+
+1. 대상 Deployment에 그 파일이 어느 git 경로에 있는지 알려주는 annotation 필요:
+   ```yaml
+   metadata:
+     annotations:
+       rightsizing-recommender/git-path: k8s/apps/api/deployment.yaml
+   ```
+2. 그 파일을 담고 있는 GitHub 저장소에 쓰기 권한이 있는 PAT
+
+PAT을 Secret으로 만듭니다 (매니페스트 파일에 토큰을 평문으로 넣지 않기 위해):
+
+```bash
+kubectl -n default create secret generic rightsizing-recommender-github \
+  --from-literal=token=<repo 쓰기 권한 있는 PAT>
+```
+
+매니페스트를 받아서 `args`/`env` 두 곳을 고칩니다.
+
+```bash
+curl -O https://raw.githubusercontent.com/wlstmd/k8s-rightsizing-recommender/main/k8s/cronjob.yaml
+```
+
+```yaml
+args:
+  - --namespace
+  - default
+  - --interval
+  - 10s
+  - --duration
+  - 60s
+  - --patch-out
+  - /tmp/patched
+  - --open-pr           # 추가
+  - --git-repo          # 추가
+  - owner/infra-repo    # 추가 - 실제 GitOps 저장소로 바꿀 것
+env:
+  - name: GITHUB_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: rightsizing-recommender-github
+        key: token
+```
+
+아래의 명령어로 적용합니다.
+
+```bash
+kubectl --context <EKS 컨텍스트> apply -f k8s/cronjob.yaml
 ```

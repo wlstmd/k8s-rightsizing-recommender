@@ -24,8 +24,21 @@ func main() {
 		duration    = flag.Duration("duration", 60*time.Second, "전체 샘플링 시간 (예: 60s) — p50/p95 계산에 쓰일 샘플을 이 기간 동안 모음")
 		applyPatch  = flag.Bool("apply", false, "추천만 출력하지 않고 실제로 클러스터의 Deployment에 패치를 적용")
 		patchOutDir = flag.String("patch-out", "demo/patched", "kubectl apply 가능한 패치 파일을 저장할 디렉터리")
+		openPR      = flag.Bool("open-pr", false, "GitOps 저장소의 Deployment YAML을 고친 PR을 자동으로 엶 (대상 Deployment에 \""+GitPathAnnotation+"\" annotation 필요, GITHUB_TOKEN 환경변수 필요)")
+		gitRepo     = flag.String("git-repo", "", "--open-pr 대상 GitHub 저장소, \"owner/repo\" 형식")
+		gitBranch   = flag.String("git-base-branch", "main", "--open-pr가 PR을 겨냥할 베이스 브랜치")
 	)
 	flag.Parse()
+
+	var gitCfg *gitPRConfig
+	if *openPR {
+		var err error
+		gitCfg, err = newGitPRConfig(*gitRepo, *gitBranch, os.Getenv("GITHUB_TOKEN"))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "--open-pr config error:", err)
+			os.Exit(1)
+		}
+	}
 
 	cfg, err := buildConfig(*kubeconfig, *context)
 	if err != nil {
@@ -100,6 +113,15 @@ func main() {
 				fmt.Printf("  ✓ 클러스터에 실제로 적용됨: deployment/%s\n\n", r.Deployment)
 			}
 		}
+
+		if gitCfg != nil {
+			prURL, err := openPullRequest(gitCfg, r)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "  PR 생성 실패 (deployment/%s): %v\n\n", r.Deployment, err)
+			} else {
+				fmt.Printf("  ✓ PR 생성됨: %s\n\n", prURL)
+			}
+		}
 	}
 }
 
@@ -116,6 +138,9 @@ func printUsage() {
 
   # kind 데모 클러스터, 40초 샘플링, 실제로 클러스터에 패치까지 적용
   rightsizing-recommender --context kind-rightsizing-demo --duration 40s --apply
+
+  # 라이브 patch 대신 GitOps 저장소에 PR을 여는 방식 (GITHUB_TOKEN 필요)
+  rightsizing-recommender --open-pr --git-repo owner/infra-repo
 
 옵션:
 `)

@@ -20,6 +20,7 @@ type Recommendation struct {
 	Container  string
 	Verdict    Verdict
 	Reason     string
+	GitPath    string
 
 	P50CPU, P95CPU int64
 	P50Mem, P95Mem int64
@@ -52,6 +53,7 @@ func buildRecommendations(targets []*ContainerTarget) []Recommendation {
 		r := Recommendation{
 			Deployment: t.Deployment,
 			Container:  t.Container,
+			GitPath:    t.GitPath,
 			P50CPU:     p50c,
 			P95CPU:     p95c,
 			P50Mem:     p50m,

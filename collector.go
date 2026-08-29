@@ -13,10 +13,17 @@ import (
 	metricsclientset "k8s.io/metrics/pkg/client/clientset/versioned"
 )
 
+// GitPathAnnotation, when present on a Deployment, points at the YAML file
+// (relative to a git repo root) that Deployment was applied from — e.g.
+// "k8s/apps/api/deployment.yaml". Set with --open-pr to have recommendations
+// filed as a PR against that file instead of (or alongside) a live patch.
+const GitPathAnnotation = "rightsizing-recommender/git-path"
+
 type ContainerTarget struct {
 	Deployment string
 	Container  string
 	Selector   labels.Selector
+	GitPath    string // from GitPathAnnotation, empty if not set
 
 	ReqCPUMilli int64
 	ReqMemBytes int64
@@ -48,6 +55,7 @@ func discoverTargets(clientset kubernetes.Interface, namespace string) ([]*Conta
 				Deployment:  d.Name,
 				Container:   c.Name,
 				Selector:    sel,
+				GitPath:     d.Annotations[GitPathAnnotation],
 				ReqCPUMilli: quantityToMilli(c.Resources.Requests, corev1.ResourceCPU),
 				ReqMemBytes: quantityToBytes(c.Resources.Requests, corev1.ResourceMemory),
 				LimCPUMilli: quantityToMilli(c.Resources.Limits, corev1.ResourceCPU),

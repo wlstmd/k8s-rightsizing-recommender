@@ -64,6 +64,16 @@ spec:
               # 기본은 보고만 함(--apply 없음). 클러스터에 실제로 패치까지
               # 자동 적용하려면 args에 "--apply"를 추가한다 - 사람 리뷰 없이
               # Deployment가 주기적으로 바뀐다는 뜻이니 신중히 켤 것.
+              #
+              # 라이브 patch 대신 GitOps 저장소에 PR을 여는 방식을 쓰려면
+              # 위 args에 "--open-pr", "--git-repo", "owner/repo"를 추가하고
+              # 아래 env/GITHUB_TOKEN 주석을 해제한다 (README 4단계 참고).
+              # env:
+              #   - name: GITHUB_TOKEN
+              #     valueFrom:
+              #       secretKeyRef:
+              #         name: rightsizing-recommender-github
+              #         key: token
               resources:
                 requests:
                   cpu: 50m
