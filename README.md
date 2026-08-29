@@ -4,7 +4,11 @@ Kubernetes 워크로드의 CPU/메모리 `requests`·`limits`가 실제 사용 �
 
 클러스터에 **CronJob**으로 배포해서 씁니다.
 
-이미지는 `ghcr.io/wlstmd/k8s-rightsizing-recommender:latest` (공개)를 그대로 씁니다.
+## 특징
+
+- CloudWatch 대신 클러스터 안의 **metrics-server**를 직접 붙잡고 실사용량 샘플링
+- p50/p95를 계산해 request/limit과 비교 → **바로 적용 가능한 패치**까지 생성
+- 이미지: `ghcr.io/wlstmd/k8s-rightsizing-recommender:latest` (공개)
 
 ---
 
@@ -14,8 +18,6 @@ Kubernetes 워크로드의 CPU/메모리 `requests`·`limits`가 실제 사용 �
 
 - **과할당**: request는 큰데 실사용은 작음 → 클러스터 노드가 실제로는 여유가 있는데도 스케줄러는 "꽉 찼다"고 판단해 새 파드를 못 올림
 - **부족**: limit에 실사용이 계속 붙어있음 → CPU 쓰로틀링으로 레이턴시가 튀거나, 메모리는 OOMKilled로 이어짐
-
-이 도구는 CloudWatch 대신 클러스터 안의 **metrics-server**를 직접 붙잡고, 일정 시간 동안 실사용량을 샘플링해서 p50/p95를 계산한 뒤 request/limit과 비교합니다.
 
 ## 아키텍처
 
