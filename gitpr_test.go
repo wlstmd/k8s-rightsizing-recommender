@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPatchResourcesYAML(t *testing.T) {
@@ -172,6 +173,41 @@ spec:
 	}
 	if !strings.Contains(out, "cpu: 418m") || !strings.Contains(out, "memory: 228Mi") {
 		t.Errorf("expected under-provisioned-app limits to be patched, got:\n%s", out)
+	}
+}
+
+func TestRenderPRBody(t *testing.T) {
+	r := Recommendation{
+		Deployment: "api", Namespace: "production", Container: "app",
+		ObservationWindow: 60 * time.Second,
+		Reason:            "p95 사용량이 request 대비 CPU 20% 수준",
+		CurReqCPU:         500, NewReqCPU: 300,
+		CurReqMem: 512 * 1024 * 1024, NewReqMem: 350 * 1024 * 1024,
+		P50CPU: 90, P95CPU: 98, P99CPU: 110,
+	}
+
+	body := renderPRBody(r, false, 50)
+
+	for _, want := range []string{
+		"production",      // namespace shows up
+		"app",             // container shows up
+		"Confidence",      // explainability fields present
+		"Low (관찰 시간이 짧음)", // 60s window -> Low confidence
+		"110m",            // p99 value rendered
+		"-40%",            // CPU change percent (300 vs 500 = -40%)
+		"30%",             // safety margin derived from cpuBuffer
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("renderPRBody() missing %q, got:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "Safety policy") {
+		t.Error("non-warn body should not include the safety policy banner")
+	}
+
+	warnBody := renderPRBody(r, true, 50)
+	if !strings.Contains(warnBody, "Safety policy") {
+		t.Error("warn=true body should include the safety policy banner")
 	}
 }
 

@@ -17,18 +17,22 @@ func main() {
 	flag.Usage = printUsage
 
 	var (
-		namespace   = flag.String("namespace", "default", "스캔할 네임스페이스")
-		kubeconfig  = flag.String("kubeconfig", defaultKubeconfig(), "kubeconfig 파일 경로")
-		context     = flag.String("context", "", "사용할 kubeconfig 컨텍스트 (비우면 현재 컨텍스트)")
-		interval    = flag.Duration("interval", 5*time.Second, "메트릭 샘플링 간격 (예: 5s)")
-		duration    = flag.Duration("duration", 60*time.Second, "전체 샘플링 시간 (예: 60s) — p50/p95 계산에 쓰일 샘플을 이 기간 동안 모음")
-		applyPatch  = flag.Bool("apply", false, "추천만 출력하지 않고 실제로 클러스터의 Deployment에 패치를 적용")
-		patchOutDir = flag.String("patch-out", "demo/patched", "kubectl apply 가능한 패치 파일을 저장할 디렉터리")
-		openPR      = flag.Bool("open-pr", false, "GitOps 저장소의 Deployment YAML을 고친 PR을 자동으로 엶 (대상 Deployment에 \""+GitPathAnnotation+"\" annotation 필요, GITHUB_TOKEN 환경변수 필요)")
-		gitRepo     = flag.String("git-repo", "", "--open-pr 대상 GitHub 저장소, \"owner/repo\" 형식")
-		gitBranch   = flag.String("git-base-branch", "main", "--open-pr가 PR을 겨냥할 베이스 브랜치")
+		namespace    = flag.String("namespace", "default", "스캔할 네임스페이스")
+		kubeconfig   = flag.String("kubeconfig", defaultKubeconfig(), "kubeconfig 파일 경로")
+		context      = flag.String("context", "", "사용할 kubeconfig 컨텍스트 (비우면 현재 컨텍스트)")
+		interval     = flag.Duration("interval", 5*time.Second, "메트릭 샘플링 간격 (예: 5s)")
+		duration     = flag.Duration("duration", 60*time.Second, "전체 샘플링 시간 (예: 60s) — p50/p95 계산에 쓰일 샘플을 이 기간 동안 모음")
+		applyPatch   = flag.Bool("apply", false, "추천만 출력하지 않고 실제로 클러스터의 Deployment에 패치를 적용")
+		patchOutDir  = flag.String("patch-out", "demo/patched", "kubectl apply 가능한 패치 파일을 저장할 디렉터리")
+		openPR       = flag.Bool("open-pr", false, "GitOps 저장소의 Deployment YAML을 고친 PR을 자동으로 엶 (대상 Deployment에 \""+GitPathAnnotation+"\" annotation 필요, GITHUB_TOKEN 환경변수 필요)")
+		gitRepo      = flag.String("git-repo", "", "--open-pr 대상 GitHub 저장소, \"owner/repo\" 형식")
+		gitBranch    = flag.String("git-base-branch", "main", "--open-pr가 PR을 겨냥할 베이스 브랜치")
+		minChange    = flag.Float64("min-change-percent", 10, "CPU/메모리 요청값 변화가 이 비율(%) 미만이면 --apply/--open-pr을 건너뜀 (소음 방지)")
+		maxReduction = flag.Float64("max-reduction-percent", 50, "한 번에 이 비율(%) 넘게 줄이는 추천은 --open-pr PR에 검토 요청 표시를 붙임 (막지는 않음)")
 	)
 	flag.Parse()
+
+	policy := SafetyPolicy{MinChangePercent: *minChange, MaxReductionPercent: *maxReduction}
 
 	var gitCfg *gitPRConfig
 	if *openPR {
@@ -79,7 +83,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "restart-status warning:", err)
 	}
 
-	recs := buildRecommendations(targets)
+	recs := buildRecommendations(targets, *namespace, *duration)
 	printReport(recs)
 
 	if len(recs) == 0 {
@@ -106,8 +110,16 @@ func main() {
 		fmt.Printf("  → 패치 파일: %s\n", patchPath)
 		fmt.Printf("  → 적용 명령: kubectl patch deployment %s -n %s --type=json --patch-file=%s\n\n", r.Deployment, *namespace, patchPath)
 
+		verdict := policy.evaluate(r)
+		if verdict == policySkipTooSmall {
+			fmt.Printf("  ⏭ CPU/메모리 변화가 %.0f%% 미만이라 --apply/--open-pr을 건너뜀 (--min-change-percent)\n\n", *minChange)
+			continue
+		}
+
 		if *applyPatch {
-			if err := applyJSONPatch(clientset, *namespace, r); err != nil {
+			if verdict == policyWarnLargeReduction {
+				fmt.Printf("  ⚠ %.0f%% 넘는 감소라 라이브 --apply는 건너뜀 — --open-pr로 사람 리뷰를 거치는 걸 권장\n\n", *maxReduction)
+			} else if err := applyJSONPatch(clientset, *namespace, r); err != nil {
 				fmt.Fprintln(os.Stderr, "apply error:", err)
 			} else {
 				fmt.Printf("  ✓ 클러스터에 실제로 적용됨: deployment/%s\n\n", r.Deployment)
@@ -115,7 +127,7 @@ func main() {
 		}
 
 		if gitCfg != nil {
-			prURL, err := openPullRequest(gitCfg, r)
+			prURL, err := openPullRequest(gitCfg, r, policy)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "  PR 생성 실패 (deployment/%s): %v\n\n", r.Deployment, err)
 			} else {
@@ -141,6 +153,10 @@ func printUsage() {
 
   # 라이브 patch 대신 GitOps 저장소에 PR을 여는 방식 (GITHUB_TOKEN 필요)
   rightsizing-recommender --open-pr --git-repo owner/infra-repo
+
+  # 변화가 5% 미만이면 건너뛰고, 40% 넘게 줄이는 건 PR에 검토 표시
+  rightsizing-recommender --open-pr --git-repo owner/infra-repo \
+      --min-change-percent 5 --max-reduction-percent 40
 
 옵션:
 `)

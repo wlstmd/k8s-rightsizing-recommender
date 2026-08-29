@@ -44,8 +44,11 @@ func newGitPRConfig(repoFlag, baseBranch, token string) (*gitPRConfig, error) {
 
 // openPullRequest patches r's container resources into the YAML file at
 // r.GitPath (on a new branch off cfg.BaseBranch) and opens a PR back into
-// cfg.BaseBranch. Returns the PR's html_url.
-func openPullRequest(cfg *gitPRConfig, r Recommendation) (string, error) {
+// cfg.BaseBranch. If policy flags r as a large reduction, the PR (title +
+// body banner) is marked for closer review — it's still opened, never
+// blocked; SafetyPolicy only decides what to highlight, not what to
+// suppress. Returns the PR's html_url.
+func openPullRequest(cfg *gitPRConfig, r Recommendation, policy SafetyPolicy) (string, error) {
 	if r.GitPath == "" {
 		return "", fmt.Errorf("no %s annotation on deployment/%s — nothing to PR", GitPathAnnotation, r.Deployment)
 	}
@@ -73,12 +76,58 @@ func openPullRequest(cfg *gitPRConfig, r Recommendation) (string, error) {
 		return "", fmt.Errorf("committing patch: %w", err)
 	}
 
-	body := fmt.Sprintf("자동 생성된 rightsizing 추천입니다.\n\n```diff\n%s\n```\n", renderDiff(r))
-	prURL, err := cfg.createPR(commitMsg, body, branch, cfg.BaseBranch)
+	warn := policy.evaluate(r) == policyWarnLargeReduction
+	title := commitMsg
+	if warn {
+		title = "⚠️ " + title
+	}
+	prURL, err := cfg.createPR(title, renderPRBody(r, warn, policy.MaxReductionPercent), branch, cfg.BaseBranch)
 	if err != nil {
 		return "", fmt.Errorf("opening PR: %w", err)
 	}
 	return prURL, nil
+}
+
+// renderPRBody turns a Recommendation into a self-contained operational
+// doc, not just a diff — the goal is that a reviewer can decide whether to
+// merge from the PR description alone, without cross-referencing metrics
+// dashboards. This is what separates "a bot that copies VPA's number into a
+// diff" from an actual explainable recommendation.
+func renderPRBody(r Recommendation, warn bool, maxReductionPercent float64) string {
+	var b strings.Builder
+
+	if warn {
+		fmt.Fprintf(&b, "> ⚠️ **Safety policy: large reduction.** 이 추천은 최소 하나의 리소스를 %.0f%% 넘게 줄입니다. 짧은 관찰 창에서 나온 추천이 지나치게 공격적일 수 있으니 병합 전에 직접 확인해 주세요.\n\n",
+			maxReductionPercent)
+	}
+
+	fmt.Fprintf(&b, "## Rightsizing Recommendation\n\n")
+	fmt.Fprintf(&b, "| | |\n|---|---|\n")
+	fmt.Fprintf(&b, "| Workload | `%s` |\n", r.Deployment)
+	fmt.Fprintf(&b, "| Namespace | `%s` |\n", r.Namespace)
+	fmt.Fprintf(&b, "| Container | `%s` |\n", r.Container)
+	fmt.Fprintf(&b, "| Observation window | %s |\n", r.ObservationWindow)
+	fmt.Fprintf(&b, "| Confidence | %s |\n", r.Confidence())
+
+	fmt.Fprintf(&b, "\n### CPU\n\n")
+	fmt.Fprintf(&b, "| | Current | Recommended | Change |\n|---|---|---|---|\n")
+	fmt.Fprintf(&b, "| Request | %s | %s | %+.0f%% |\n", fmtCPU(r.CurReqCPU), fmtCPU(r.NewReqCPU), r.CPUChangePercent())
+	fmt.Fprintf(&b, "| Limit | %s | %s | |\n", fmtCPU(r.CurLimCPU), fmtCPU(r.NewLimCPU))
+	fmt.Fprintf(&b, "| p50 / p95 / p99 usage | %s / %s / %s | | |\n", fmtCPU(r.P50CPU), fmtCPU(r.P95CPU), fmtCPU(r.P99CPU))
+
+	fmt.Fprintf(&b, "\n### Memory\n\n")
+	fmt.Fprintf(&b, "| | Current | Recommended | Change |\n|---|---|---|---|\n")
+	fmt.Fprintf(&b, "| Request | %s | %s | %+.0f%% |\n", fmtMem(r.CurReqMem), fmtMem(r.NewReqMem), r.MemChangePercent())
+	fmt.Fprintf(&b, "| Limit | %s | %s | |\n", fmtMem(r.CurLimMem), fmtMem(r.NewLimMem))
+	fmt.Fprintf(&b, "| p50 / p95 / p99 usage | %s / %s / %s | | |\n", fmtMem(r.P50Mem), fmtMem(r.P95Mem), fmtMem(r.P99Mem))
+
+	fmt.Fprintf(&b, "\n**Reason:** %s\n\n", r.Reason)
+	fmt.Fprintf(&b, "**Safety margin:** recommended values include a %.0f%% buffer on top of observed p95 (see `cpuBuffer`/`memBuffer` in recommend.go) — they're not a bare-minimum fit.\n\n", (cpuBuffer-1)*100)
+
+	fmt.Fprintf(&b, "<details><summary>Raw diff</summary>\n\n```diff\n%s\n```\n\n</details>\n", renderDiff(r))
+	fmt.Fprintf(&b, "\n---\n[k8s-rightsizing-recommender](https://github.com/wlstmd/k8s-rightsizing-recommender)가 자동 생성했습니다.\n")
+
+	return b.String()
 }
 
 // patchResourcesYAML finds the "- name: <container>" block in a Deployment

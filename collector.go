@@ -153,16 +153,16 @@ func percentile(sorted []int64, p float64) int64 {
 	return sorted[idx]
 }
 
-func (t *ContainerTarget) p50p95CPU() (int64, int64) {
+func (t *ContainerTarget) percentilesCPU() (p50, p95, p99 int64) {
 	s := append([]int64(nil), t.CPUSamplesMilli...)
 	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
-	return percentile(s, 0.50), percentile(s, 0.95)
+	return percentile(s, 0.50), percentile(s, 0.95), percentile(s, 0.99)
 }
 
-func (t *ContainerTarget) p50p95Mem() (int64, int64) {
+func (t *ContainerTarget) percentilesMem() (p50, p95, p99 int64) {
 	s := append([]int64(nil), t.MemSamplesBytes...)
 	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
-	return percentile(s, 0.50), percentile(s, 0.95)
+	return percentile(s, 0.50), percentile(s, 0.95), percentile(s, 0.99)
 }
 
 func fmtCPU(milli int64) string {
