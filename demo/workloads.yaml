@@ -48,11 +48,11 @@ spec:
           args: ["--cpu", "1", "--vm", "1", "--vm-bytes", "100M", "--vm-hang", "0", "--timeout", "0"]
           resources:
             requests:
-              cpu: "50m"
-              memory: "64Mi"
+              cpu: 260m
+              memory: 143Mi
             limits:
-              cpu: "200m"
-              memory: "150Mi"
+              cpu: 418m
+              memory: 228Mi
 ---
 apiVersion: apps/v1
 kind: Deployment
