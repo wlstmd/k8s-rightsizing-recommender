@@ -1,0 +1,53 @@
+수집 대상: 3개 컨테이너, 5s 간격으로 40s 동안 샘플링
+
+샘플 #1 수집 완료 (0s 경과)
+샘플 #2 수집 완료 (5s 경과)
+샘플 #3 수집 완료 (10s 경과)
+샘플 #4 수집 완료 (15s 경과)
+샘플 #5 수집 완료 (20s 경과)
+샘플 #6 수집 완료 (25s 경과)
+샘플 #7 수집 완료 (30s 경과)
+샘플 #8 수집 완료 (35s 경과)
+샘플 #9 수집 완료 (40s 경과)
+
+DEPLOYMENT             CONTAINER  판정   p50 CPU  p95 CPU  p50 MEM  p95 MEM  현재 REQ/LIM (CPU)  현재 REQ/LIM (MEM)  근거
+over-provisioned-app   app        과할당  98m      98m      20Mi     20Mi     500m/1000m        512Mi/1024Mi      p95 사용량이 request 대비 CPU 20%, Mem 4% 수준 (30% 미만)
+under-provisioned-app  app        부족   200m     201m     110Mi    110Mi    50m/200m          64Mi/150Mi        p95 CPU(201m)가 limit(200m)의 90% 초과
+well-sized-app         app        적정   49m      54m      90Mi     90Mi     150m/300m         100Mi/200Mi       request/limit이 실사용 패턴과 합리적으로 맞음
+
+--- deployment/over-provisioned-app (container: app, 현재)
++++ deployment/over-provisioned-app (container: app, 권장)
+@@ resources @@
+-  requests:
+-    cpu: 500m
+-    memory: 512Mi
+-  limits:
+-    cpu: 1000m
+-    memory: 1024Mi
++  requests:
++    cpu: 127m
++    memory: 25Mi
++  limits:
++    cpu: 254m
++    memory: 51Mi
+  → 패치 파일: demo\patched\over-provisioned-app.json
+  → 적용 명령: kubectl patch deployment over-provisioned-app -n default --type=json --patch-file=demo\patched\over-provisioned-app.json
+
+--- deployment/under-provisioned-app (container: app, 현재)
++++ deployment/under-provisioned-app (container: app, 권장)
+@@ resources @@
+-  requests:
+-    cpu: 50m
+-    memory: 64Mi
+-  limits:
+-    cpu: 200m
+-    memory: 150Mi
++  requests:
++    cpu: 261m
++    memory: 143Mi
++  limits:
++    cpu: 418m
++    memory: 228Mi
+  → 패치 파일: demo\patched\under-provisioned-app.json
+  → 적용 명령: kubectl patch deployment under-provisioned-app -n default --type=json --patch-file=demo\patched\under-provisioned-app.json
+

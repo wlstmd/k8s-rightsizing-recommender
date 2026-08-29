@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: over-provisioned-app
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: over-provisioned-app
+  template:
+    metadata:
+      labels:
+        app: over-provisioned-app
+    spec:
+      containers:
+        - name: app
+          image: alexeiled/stress-ng:latest-ubuntu
+          command: ["stress-ng"]
+          args: ["--cpu", "1", "--cpu-load", "8", "--vm", "1", "--vm-bytes", "10M", "--vm-hang", "0", "--timeout", "0"]
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: under-provisioned-app
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: under-provisioned-app
+  template:
+    metadata:
+      labels:
+        app: under-provisioned-app
+    spec:
+      containers:
+        - name: app
+          image: alexeiled/stress-ng:latest-ubuntu
+          command: ["stress-ng"]
+          args: ["--cpu", "1", "--vm", "1", "--vm-bytes", "100M", "--vm-hang", "0", "--timeout", "0"]
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "150Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: well-sized-app
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: well-sized-app
+  template:
+    metadata:
+      labels:
+        app: well-sized-app
+    spec:
+      containers:
+        - name: app
+          image: alexeiled/stress-ng:latest-ubuntu
+          command: ["stress-ng"]
+          args: ["--cpu", "1", "--cpu-load", "15", "--vm", "1", "--vm-bytes", "80M", "--vm-hang", "0", "--timeout", "0"]
+          resources:
+            requests:
+              cpu: "150m"
+              memory: "100Mi"
+            limits:
+              cpu: "300m"
+              memory: "200Mi"
