@@ -38,7 +38,7 @@ metadata:
   name: rightsizing-recommender
   namespace: default
 spec:
-  # 1시간마다. 운영 트래픽 주기를 반영하려면(DETAILS.md 한계 참고) 더 길게.
+  # 1시간마다.
   schedule: "0 * * * *"
   concurrencyPolicy: Forbid
   jobTemplate:
@@ -62,7 +62,7 @@ spec:
                 - --patch-out
                 - /tmp/patched
               # 기본은 보고만 함(--apply 없음). 클러스터에 실제로 패치까지
-              # 자동 적용하려면 args에 "--apply"를 추가한다 — 사람 리뷰 없이
+              # 자동 적용하려면 args에 "--apply"를 추가한다 - 사람 리뷰 없이
               # Deployment가 주기적으로 바뀐다는 뜻이니 신중히 켤 것.
               resources:
                 requests:

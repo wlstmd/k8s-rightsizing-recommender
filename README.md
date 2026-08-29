@@ -54,10 +54,10 @@ kubectl -n kube-system rollout status deployment/metrics-server
 
 ## 2. CronJob 배포
 
-`k8s/cronjob.yaml`은 이미 `ghcr.io/wlstmd/k8s-rightsizing-recommender:latest`를 가리키고 있으므로 바로 적용하면 됩니다.
+저장소를 clone할 필요 없이, 매니페스트를 바로 적용하면 됩니다 (이미 `ghcr.io/wlstmd/k8s-rightsizing-recommender:latest`를 가리키고 있음).
 
 ```bash
-kubectl --context <EKS 컨텍스트> apply -f k8s/cronjob.yaml
+kubectl --context <EKS 컨텍스트> apply -f https://raw.githubusercontent.com/wlstmd/k8s-rightsizing-recommender/main/k8s/cronjob.yaml
 ```
 
 이 매니페스트 하나에 다음이 모두 포함되어 있습니다:
