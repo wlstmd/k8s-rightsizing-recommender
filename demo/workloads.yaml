@@ -20,11 +20,11 @@ spec:
           args: ["--cpu", "1", "--cpu-load", "8", "--vm", "1", "--vm-bytes", "10M", "--vm-hang", "0", "--timeout", "0"]
           resources:
             requests:
-              cpu: "500m"
-              memory: "512Mi"
+              cpu: 127m
+              memory: 25Mi
             limits:
-              cpu: "1000m"
-              memory: "1Gi"
+              cpu: 254m
+              memory: 51Mi
 ---
 apiVersion: apps/v1
 kind: Deployment
